@@ -13,7 +13,8 @@ SAMPLES = Path(__file__).parent / "samples"
 SAMPLE_NAMES = {
     "01_clean_match.pdf": "1. Clean match", "02_split_po_over_limit.pdf": "2. Split PO, not enough left",
     "03_disguised_duplicate.pdf": "3. Disguised duplicate", "04_scan_no_po.pdf": "4. Scan with no PO number",
-    "05_small_overage.pdf": "5. Slightly over the PO", "06_large_overage.pdf": "6. Well over the PO"}
+    "05_small_overage.pdf": "5. Slightly over the PO", "06_large_overage.pdf": "6. Well over the PO",
+    "07_messy_letter.pdf": "7. Messy, written as a letter"}
 
 st.set_page_config(page_title="Invoice desk", page_icon="🧾", layout="wide")
 st.markdown("""<style>
@@ -75,14 +76,19 @@ def show_fields(result):
                                     "Amount": rupees(x["amount"]), "Item": x["description"]} for x in f["lines"]]), hide_index=True, width="stretch")
 
 
-ref, key = store.reference(), secret("ANTHROPIC_API_KEY")
+ref, key = store.reference(), secret("GEMINI_API_KEY")
 
 with st.sidebar:
     st.header("Settings")
     tolerance = st.slider("Allowed over the PO (%)", 0.0, 10.0, 2.0, 0.5,
                           help="Applies to the whole PO, including earlier invoices.")
     slow = st.toggle("Pause between stages", True, help="Adds 0.6 seconds per stage so people can follow along.")
-    st.caption("Reading with AI, then fixed rules." if key else "Reading with the built-in reader, then fixed rules.")
+    use_ai = st.toggle("Read with Gemini AI", bool(key), disabled=not key,
+                       help="AI only reads the invoice. Fixed rules always make the decision.")
+    if use_ai:
+        st.caption("Invoices are sent to Google to be read. Use made-up invoices only.")
+    elif not key:
+        st.caption("No Gemini key is set, so the built-in reader is used.")
     st.divider()
     if st.button("Clear all runs", help="Removes every run so the samples can be shown again."):
         store.reset()
@@ -104,7 +110,7 @@ with tab_run:
         if go:
             data = upload.getvalue() if upload else (SAMPLES / choice).read_bytes()
             name = upload.name if upload else choice
-            done, spent, steps = [], 0.0, process(data, name, ref, store.ledger(), tolerance, key)
+            done, spent, steps = [], 0.0, process(data, name, ref, store.ledger(), tolerance, key if use_ai else None)
             while True:
                 box.markdown(show_stages(done, len(done)), unsafe_allow_html=True)
                 if slow:

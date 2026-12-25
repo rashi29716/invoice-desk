@@ -25,7 +25,8 @@ def norm(s):
 
 def similar(a, b):
     """0 to 1. Share of the shorter text's words found in the other, or spelling closeness."""
-    wa, wb = (set(re.findall(r"[a-z]{3,}", str(x).lower())) for x in (a, b))
+    # Dropping a final "s" lets "flyers" match "flyer".
+    wa, wb = ({w.rstrip("s") for w in re.findall(r"[a-z]{3,}", str(x).lower())} for x in (a, b))
     words = len(wa & wb) / min(len(wa), len(wb)) if wa and wb else 0
     return max(words, SequenceMatcher(None, str(a).lower(), str(b).lower()).ratio())
 
@@ -97,7 +98,7 @@ def process(data, filename, ref, ledger, tolerance=2.0, api_key=None):
     if missing:
         reviews.append("Missing or unreadable: " + ", ".join(missing))
     if info["pages"] > 5:
-        reviews.append(f"The PDF has {info['pages']} pages; only the first 5 are read")
+        reviews.append(f"The PDF has {info['pages']} pages; a person checks anything over 5")
     if f["currency"] not in (None, "INR"):
         reviews.append(f"The invoice is in {f['currency']}; this process only handles INR")
     if info.get("total_not_printed"):

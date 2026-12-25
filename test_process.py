@@ -1,7 +1,6 @@
 """Run with: pytest"""
 import csv, io, json
 from pathlib import Path
-from types import SimpleNamespace as NS
 
 import pytest
 from reportlab.pdfgen import canvas
@@ -32,7 +31,7 @@ def pdf(vendor="Kaveri Office Supplies", gstin="29TESTA0001A1Z5", no="K-1", po="
     c.save(); return buf.getvalue()
 
 
-@pytest.mark.parametrize("row", list(csv.DictReader(open(HERE / "data/expected_results.csv"))), ids=lambda r: r["file"])
+@pytest.mark.parametrize("row", [r for r in csv.DictReader(open(HERE / "data/expected_results.csv")) if not r["file"].startswith("07")], ids=lambda r: r["file"])
 def test_samples(row):
     result, steps = run((HERE / "samples" / row["file"]).read_bytes(), row["file"])
     assert result["decision"] == row["decision"], result["reasons"]
@@ -79,11 +78,59 @@ def test_bad_files_go_to_a_person(data):
     store.ledger()
 
 
-def test_ai_reader_parses_and_falls_back(monkeypatch):
-    reply = dict(vendor_name="Kaveri Office Supplies", invoice_number="K-9", invoice_date="2026-12-18", po_number="PO-2001",
-                 subtotal=26000, tax=4680, total="30,680.00", lines=[dict(description="A4 copier paper", quantity=100, unit_price=260, amount=26000)])
-    client = NS(messages=NS(create=lambda **k: NS(content=[NS(type="text", text="```json\n" + json.dumps(reply) + "\n```")])))
-    assert reader.read_with_ai(b"%PDF", "k", client)["total"] == 30680
-    monkeypatch.setattr(reader, "read_with_ai", lambda *a: 1 / 0)
+LETTER = dict(vendor_name="Lotus Print Works", gstin="29TESTG0007G1Z5", invoice_number="LPW/0459", invoice_date="2026-12-17",
+              po_number="P.O. 2008", currency="INR", subtotal=53000, tax=9540, total="62,540", tax_rate=18,
+              lines=[dict(description="product catalogues", quantity=500, unit_price=90, amount=45000),
+                     dict(description="flyers", quantity=2000, unit_price=4, amount=8000)])
+
+
+def test_messy_letter_needs_ai(monkeypatch):
+    data = (HERE / "samples/07_messy_letter.pdf").read_bytes()
+    assert run(data)[0]["decision"] == "Human review"
+    monkeypatch.setattr(reader, "ask_gemini", lambda *a: json.dumps(LETTER))
+    result = list(process(data, "x", store.reference(), store.ledger(), api_key="k"))[-1]["result"]
+    assert (result["decision"], result["po_number"]) == ("Approve", "PO-2008"), result["reasons"]
+    monkeypatch.setattr(reader, "ask_gemini", lambda *a: json.dumps(LETTER | dict(subtotal=52000, tax=9360, total=61360)))
+    result = list(process(data, "x", store.reference(), store.ledger(), api_key="k"))[-1]["result"]
+    assert result["decision"] == "Human review" and "not printed" in " ".join(result["reasons"])
+
+
+def test_falls_back_when_gemini_fails(monkeypatch):
+    monkeypatch.setattr(reader, "ask_gemini", lambda *a: 1 / 0)
     fields, info = reader.read_invoice(pdf(), "k")
-    assert fields["total"] == 30680 and info["reader"] == "Built-in reader" and info["notes"]
+    assert fields["total"] == 30680 and info["reader"] == "Built-in reader" and "unavailable" in info["notes"][0]
+
+
+def test_gemini_request_shape_and_second_model(monkeypatch):
+    """Runs Google's real library against a pretend server that says the first model is busy."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    seen = []
+
+    class Fake(BaseHTTPRequestHandler):
+        def do_POST(self):
+            seen.append((self.path, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+            busy = "gemini-3.8-flash" in self.path
+            body = {"error": {"code": 429, "message": "busy", "status": "RESOURCE_EXHAUSTED"}} if busy else {
+                "candidates": [{"content": {"role": "model", "parts": [{"text": json.dumps(LETTER)}]}}]}
+            out = json.dumps(body).encode()
+            self.send_response(429 if busy else 200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+
+        def log_message(self, *a):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Fake)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setenv("GOOGLE_GEMINI_BASE_URL", f"http://127.0.0.1:{server.server_port}")
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    try:
+        assert reader.read_with_ai(pdf(), "fake-key")["po_number"] == "PO-2008"
+    finally:
+        server.shutdown()
+    assert "gemini-3.8-flash:generateContent" in seen[0][0] and "gemini-3.5-flash-lite" in seen[-1][0]
+    part = seen[0][1]["contents"][0]["parts"][0]["inlineData"]
+    assert "application/pdf" in part.values() and part["data"].startswith("JVBER")

@@ -5,3 +5,4 @@ file,decision,matched_po,reason
 04_scan_no_po.pdf,Human review,PO-2004 (suggested),"Scan with no PO number; 89680 incl. 18% GST is 76000 before tax, which matches PO-2004 and not PO-2007"
 05_small_overage.pdf,Approve,PO-2005,121800 is 1.5% over the 120000 PO; within 2% tolerance
 06_large_overage.pdf,Human review,PO-2006,97200 is 8% over the 90000 PO; outside 2% tolerance
+07_messy_letter.pdf,Approve,PO-2008,"Needs Gemini: the invoice is a letter with no labels or table. Without AI it goes to a person"
