@@ -1,0 +1,10 @@
+po_number,line,description,quantity,unit_price
+PO-2001,1,"A4 copier paper, 75 gsm (ream)",200,260
+PO-2001,2,"Laser toner cartridge, black",10,3200
+PO-2002,1,"Freight, Bengaluru to Delhi (trip)",10,50000
+PO-2003,1,"LED panel light, 40W",60,1450
+PO-2003,2,"Copper cable, 2.5 sq mm (coil)",12,2250
+PO-2004,1,Office deep cleaning (floor),2,38000
+PO-2005,1,"Corrugated box, 5-ply",5000,24
+PO-2006,1,"Bubble wrap roll, 50 m",100,900
+PO-2007,1,Annual pest control contract,1,74000

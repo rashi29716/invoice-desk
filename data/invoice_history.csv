@@ -1,0 +1,4 @@
+invoice_number,vendor_id,po_number,invoice_date,amount_before_tax,total_with_tax,status
+NL/26/311,V002,PO-2002,2026-10-31,200000,236000.00,Approved
+NL/26/327,V002,PO-2002,2026-11-30,150000,177000.00,Approved
+INV-1042,V003,PO-2003,2026-12-04,114000,134520.00,Approved

@@ -1,0 +1,7 @@
+file,decision,matched_po,reason
+01_clean_match.pdf,Approve,PO-2001,Approved vendor; lines and amount match the PO exactly
+02_split_po_over_limit.pdf,Human review,PO-2002,INR 350000 of 500000 already billed; this 200000 exceeds the 150000 remaining by 50000
+03_disguised_duplicate.pdf,Reject,PO-2003,"Same vendor, date and amount as INV-1042; number differs only by punctuation"
+04_scan_no_po.pdf,Human review,PO-2004 (suggested),"Scan with no PO number; 89680 incl. 18% GST is 76000 before tax, which matches PO-2004 and not PO-2007"
+05_small_overage.pdf,Approve,PO-2005,121800 is 1.5% over the 120000 PO; within 2% tolerance
+06_large_overage.pdf,Human review,PO-2006,97200 is 8% over the 90000 PO; outside 2% tolerance
